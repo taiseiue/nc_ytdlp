@@ -60,11 +60,35 @@ class YtdlpService {
 		}
 	}
 
+	/**
+	 * Absolute path to a binary bundled under the app's own bin/ directory,
+	 * or the bare command name to fall back to $PATH if it isn't bundled.
+	 * Bundling avoids depending on ffmpeg/yt-dlp being installed system-wide.
+	 */
+	private function bundledBinary(string $name): string {
+		$local = dirname(__DIR__, 2) . '/bin/' . $name;
+		return is_file($local) ? $local : $name;
+	}
+
 	private function runYtdlp(string $url, string $format, string $tempDir, Folder $destFolder, ?string $cookie = null, ?string $outputTemplate = null): string {
 		$filenameTemplate = ($outputTemplate !== null && $outputTemplate !== '') ? $outputTemplate : '%(title)s.%(ext)s';
 		$outputTemplate = $tempDir . '/' . $filenameTemplate;
 
-		$commonArgs = ['yt-dlp', '--no-playlist', '--no-part'];
+		$commonArgs = [$this->bundledBinary('yt-dlp'), '--no-playlist', '--no-part'];
+
+		$ffmpegDir = dirname($this->bundledBinary('ffmpeg'));
+		if ($ffmpegDir !== '.') {
+			$commonArgs[] = '--ffmpeg-location';
+			$commonArgs[] = $ffmpegDir;
+		}
+
+		$denoBinary = $this->bundledBinary('deno');
+		if ($denoBinary !== 'deno') {
+			// YouTube requires solving a JS challenge to extract formats;
+			// yt-dlp looks for "deno" on PATH by default, which we don't have.
+			$commonArgs[] = '--js-runtimes';
+			$commonArgs[] = 'deno:' . $denoBinary;
+		}
 
 		if ($cookie !== null && $cookie !== '') {
 			$commonArgs[] = '--add-header';
