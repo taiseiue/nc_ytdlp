@@ -61,6 +61,35 @@ class YtdlpService {
 	}
 
 	/**
+	 * Convert a "name=value; name2=value2" cookie header string (as copied
+	 * from a browser's devtools) into a Netscape-format cookies.txt for the
+	 * target URL's domain, which is what yt-dlp's cookiejar-based extractors
+	 * actually read.
+	 */
+	private function buildCookiesTxt(string $url, string $cookie): string {
+		$host = parse_url($url, PHP_URL_HOST) ?: '';
+		$domain = '.' . ltrim($host, '.');
+		$expires = time() + 3600 * 24 * 365;
+
+		$lines = ["# Netscape HTTP Cookie File"];
+		foreach (explode(';', $cookie) as $pair) {
+			$pair = trim($pair);
+			if ($pair === '' || !str_contains($pair, '=')) {
+				continue;
+			}
+			[$name, $value] = explode('=', $pair, 2);
+			$name = trim($name);
+			$value = trim($value);
+			if ($name === '') {
+				continue;
+			}
+			$lines[] = implode("\t", [$domain, 'TRUE', '/', 'TRUE', (string)$expires, $name, $value]);
+		}
+
+		return implode("\n", $lines) . "\n";
+	}
+
+	/**
 	 * Absolute path to a binary bundled under the app's own bin/ directory,
 	 * or the bare command name to fall back to $PATH if it isn't bundled.
 	 * Bundling avoids depending on ffmpeg/yt-dlp being installed system-wide.
@@ -91,8 +120,15 @@ class YtdlpService {
 		}
 
 		if ($cookie !== null && $cookie !== '') {
-			$commonArgs[] = '--add-header';
-			$commonArgs[] = 'Cookie:' . $cookie;
+			// yt-dlp extractors (e.g. Twitter/X) read auth state via their own
+			// cookiejar (ct0/auth_token lookups), not from raw request headers,
+			// so --add-header Cookie:... is silently ignored by them. Writing
+			// a Netscape-format cookies.txt and passing --cookies makes the
+			// values visible to that cookiejar-based logic.
+			$cookieFile = $tempDir . '/cookies.txt';
+			file_put_contents($cookieFile, $this->buildCookiesTxt($url, $cookie));
+			$commonArgs[] = '--cookies';
+			$commonArgs[] = $cookieFile;
 		}
 
 		if ($format === 'mp3') {
