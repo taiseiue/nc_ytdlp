@@ -6,7 +6,7 @@
     <name>yt-dlp Downloader</name>
     <summary lang="en">Download videos and audio using yt-dlp</summary>
     <description lang="en">A Nextcloud app that provides a web UI for yt-dlp, allowing you to download videos (MP4) and audio (MP3) directly to your Nextcloud storage.</description>
-    <version>1.0.1</version>
+    <version>1.0.2</version>
     <licence>MIT</licence>
     <author mail="taiseiue@wsnet.jp" homepage="https://taiseiue.jp">Taisei Uemura</author>
     <category>multimedia</category>
